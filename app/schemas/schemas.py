@@ -13,6 +13,16 @@ class Token(BaseModel):
     user_role: str
     user_email: str
 
+class TokenPair(Token):
+    refresh_token: str
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+class RefreshResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+
 class UserResponse(BaseModel):
     id: int
     email: str
