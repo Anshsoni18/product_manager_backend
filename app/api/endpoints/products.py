@@ -67,3 +67,21 @@ def get_products(
         result.append(product_dict)
     
     return result
+
+@router.delete("/{product_id}")
+def delete_product(
+    product_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Delete a product by ID"""
+    # Check if product exists
+    product = db.query(Product).filter(Product.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    
+    # Delete the product
+    db.delete(product)
+    db.commit()
+    
+    return {"message": "Product deleted successfully"}

@@ -1,15 +1,15 @@
 from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from app.core.auth import verify_password, create_access_token
+from app.core.auth import verify_password, create_access_token, create_refresh_token, verify_refresh_token
 from app.core.config import settings
 from app.db.database import get_db
 from app.db.models import User
-from app.schemas.schemas import LoginRequest, Token
+from app.schemas.schemas import LoginRequest, TokenPair, RefreshRequest, RefreshResponse
 
 router = APIRouter()
 
-@router.post("/login", response_model=Token)
+@router.post("/login", response_model=TokenPair)
 def login_for_access_token(login_data: LoginRequest, db: Session = Depends(get_db)):
     # Check if user exists by email or username
     user = db.query(User).filter(
@@ -28,10 +28,24 @@ def login_for_access_token(login_data: LoginRequest, db: Session = Depends(get_d
         data={"sub": user.email, "role": user.role},
         expires_delta=access_token_expires
     )
+    refresh_token = create_refresh_token(
+        data={"sub": user.email, "role": user.role}
+    )
     
     return {
         "access_token": access_token,
         "token_type": "bearer",
         "user_role": user.role,
-        "user_email": user.email
+        "user_email": user.email,
+        "refresh_token": refresh_token,
     }
+
+@router.post("/refresh", response_model=RefreshResponse)
+def refresh_tokens(body: RefreshRequest):
+    payload = verify_refresh_token(body.refresh_token)
+    email = payload.get("sub")
+    role = payload.get("role")
+    # Issue new access and rotate refresh
+    new_access = create_access_token(data={"sub": email, "role": role})
+    new_refresh = create_refresh_token(data={"sub": email, "role": role})
+    return {"access_token": new_access, "refresh_token": new_refresh}
